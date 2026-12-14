@@ -1,11 +1,43 @@
 // API Client for PayPulse AI Backend
 
-const BASE_URL = '/api';
+function resolveBaseUrl() {
+  const raw = (import.meta.env.VITE_API_BASE_URL || '').trim();
+  if (!raw) return '/api';
+  const cleaned = raw.replace(/\/+$/, '');
+  if (cleaned === '/api' || cleaned.endsWith('/api')) {
+    return cleaned;
+  }
+  return `${cleaned}/api`;
+}
+
+const BASE_URL = resolveBaseUrl();
+
+async function parseJsonSafe(res) {
+  const text = await res.text();
+  if (!text) {
+    throw new Error(
+      `HTTP ${res.status} (${res.statusText || 'Empty Response'}) from ${res.url}. ` +
+      `Ensure VITE_API_BASE_URL or Render /api/* rewrite points to your live backend.`
+    );
+  }
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new Error(
+      `HTTP ${res.status} returned non-JSON response from ${res.url}. ` +
+      `Check that API requests are routed to the Node backend, not static HTML.`
+    );
+  }
+  if (!res.ok && !data.error) {
+    throw new Error(`HTTP ${res.status}: ${data.message || res.statusText}`);
+  }
+  return data;
+}
 
 export async function fetchDashboardMetrics() {
   const res = await fetch(`${BASE_URL}/dashboard/metrics`);
-  if (!res.ok) throw new Error('Failed to fetch dashboard metrics');
-  return res.json();
+  return parseJsonSafe(res);
 }
 
 export async function createOrder(orderData, idempotencyKey) {
@@ -18,7 +50,7 @@ export async function createOrder(orderData, idempotencyKey) {
     headers,
     body: JSON.stringify(orderData)
   });
-  const data = await res.json();
+  const data = await parseJsonSafe(res);
   return {
     ...data,
     cached: res.headers.get('X-Cache') === 'HIT',
@@ -32,27 +64,27 @@ export async function simulatePayment(paymentData) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(paymentData)
   });
-  return res.json();
+  return parseJsonSafe(res);
 }
 
 export async function fetchOrders() {
   const res = await fetch(`${BASE_URL}/orders`);
-  return res.json();
+  return parseJsonSafe(res);
 }
 
 export async function fetchPayments() {
   const res = await fetch(`${BASE_URL}/payments`);
-  return res.json();
+  return parseJsonSafe(res);
 }
 
 export async function fetchLedger() {
   const res = await fetch(`${BASE_URL}/ledger`);
-  return res.json();
+  return parseJsonSafe(res);
 }
 
 export async function fetchWebhooks() {
   const res = await fetch(`${BASE_URL}/webhooks`);
-  return res.json();
+  return parseJsonSafe(res);
 }
 
 export async function toggleChaosMode(params) {
@@ -61,7 +93,7 @@ export async function toggleChaosMode(params) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(params)
   });
-  return res.json();
+  return parseJsonSafe(res);
 }
 
 export async function runReconciliation(ledger_records, settlement_records) {
@@ -70,7 +102,7 @@ export async function runReconciliation(ledger_records, settlement_records) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ ledger_records, settlement_records })
   });
-  return res.json();
+  return parseJsonSafe(res);
 }
 
 export async function generateDisputePacket(disputeData) {
@@ -79,7 +111,7 @@ export async function generateDisputePacket(disputeData) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(disputeData)
   });
-  return res.json();
+  return parseJsonSafe(res);
 }
 
 export async function generateDeclineRecovery(declineData) {
@@ -88,5 +120,5 @@ export async function generateDeclineRecovery(declineData) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(declineData)
   });
-  return res.json();
+  return parseJsonSafe(res);
 }

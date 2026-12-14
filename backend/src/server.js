@@ -17,7 +17,8 @@ const PORT = process.env.PORT || 5000;
 app.use(cors({
   origin: '*',
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key', 'X-Idempotency-Key', 'x-razorpay-signature']
+  allowedHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key', 'X-Idempotency-Key', 'x-razorpay-signature'],
+  exposedHeaders: ['X-Cache', 'X-Idempotency-Key']
 }));
 
 // Webhook raw-body preservation for HMAC verification
