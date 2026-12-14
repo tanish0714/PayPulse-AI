@@ -2,7 +2,8 @@
 import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
-import { initDb } from './db/index.js';
+import { initDb, isUsingPostgres } from './db/index.js';
+import { runMigrations } from './db/migrate.js';
 import { seedSampleData } from './db/seed.js';
 import { initRedis } from './services/redisClient.js';
 import { router as apiRouter, setQueueManager } from './routes/api.js';
@@ -51,6 +52,9 @@ app.use((err, req, res, next) => {
 // Server Initialization
 export async function startServer() {
   await initDb();
+  if (isUsingPostgres()) {
+    await runMigrations();
+  }
   await initRedis();
   await seedSampleData();
 

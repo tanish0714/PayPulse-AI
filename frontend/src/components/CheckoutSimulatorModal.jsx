@@ -1,17 +1,23 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { 
-  X, 
-  CreditCard, 
-  CheckCircle2, 
-  AlertTriangle, 
-  Copy, 
+import {
+  X,
+  CreditCard,
+  CheckCircle2,
   ArrowRight,
   ShieldCheck,
   RefreshCw,
-  Terminal
+  Terminal,
+  Copy
 } from 'lucide-react';
 import { createOrder, simulatePayment } from '../services/api';
+
+const SCENARIOS = [
+  { id: 'SUCCESS', label: 'Payment Captured', tag: '200 OK', desc: 'Captures & posts balanced DEBIT/CREDIT rows', tone: 'emerald' },
+  { id: 'FAILED_U16', label: 'Bank Decline (ERR_U16)', tag: 'ERR_U16', desc: 'Daily limit / insufficient remitter balance', tone: 'rose' },
+  { id: 'FAILED_RISK', label: 'Risk Engine Block', tag: 'RISK_BLOCK', desc: 'Velocity / gateway fraud score reject', tone: 'amber' },
+  { id: 'FAILED_ISSUER_DOWN', label: 'Issuer Switch Timeout', tag: 'ISSUER_DOWN', desc: 'Core banking host unavailable', tone: 'slate' }
+];
 
 export default function CheckoutSimulatorModal({ isOpen, onClose, onSuccess }) {
   const [customerName, setCustomerName] = useState('Ananya Sen');
@@ -25,11 +31,16 @@ export default function CheckoutSimulatorModal({ isOpen, onClose, onSuccess }) {
   const [currentStep, setCurrentStep] = useState(0); // 0: Form, 1: Running, 2: Completed
   const [logs, setLogs] = useState([]);
   const [resultData, setResultData] = useState(null);
-
-  if (!isOpen) return null;
+  const [copiedKey, setCopiedKey] = useState(false);
 
   const handleGenerateNewKey = () => {
     setIdempotencyKey(`idem_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`);
+  };
+
+  const handleCopyKey = () => {
+    navigator.clipboard.writeText(idempotencyKey);
+    setCopiedKey(true);
+    setTimeout(() => setCopiedKey(false), 1500);
   };
 
   const addLog = (msg, type = 'info') => {
@@ -45,47 +56,59 @@ export default function CheckoutSimulatorModal({ isOpen, onClose, onSuccess }) {
     const amountPaise = Math.round(parseFloat(amountRupees || '0') * 100);
 
     try {
-      // Step 1: Create Order with Idempotency Key
-      addLog(`[Idempotency] Dispatching order creation with Key: ${idempotencyKey}`, 'info');
-      const orderRes = await createOrder({
-        customer_name: customerName,
-        customer_email: customerEmail,
-        amount: amountPaise,
-        currency: 'INR'
-      }, idempotencyKey);
+      addLog(`[Idempotency] POST /api/orders/create | Key: ${idempotencyKey}`, 'info');
+      const orderRes = await createOrder(
+        {
+          customer_name: customerName,
+          customer_email: customerEmail,
+          amount: amountPaise,
+          currency: 'INR'
+        },
+        idempotencyKey
+      );
 
-      if (orderRes.cached) {
-        addLog(`[Idempotency HIT] 200 OK served from Redis Cache (X-Cache: HIT)`, 'warning');
-      } else {
-        addLog(`[Order Created] Order ID: ${orderRes.order.id} | Amount: ₹${amountRupees}`, 'success');
+      if (orderRes.error) {
+        throw new Error(orderRes.error);
       }
 
-      await new Promise(r => setTimeout(r, 600));
+      if (orderRes.cached) {
+        addLog(`[Redis Cache HIT] 200 OK returned from idempotency cache (X-Cache: HIT)`, 'warning');
+      } else {
+        addLog(`[Order Created] ${orderRes.order.id} | Amount: ₹${amountRupees} (${amountPaise} paise)`, 'success');
+      }
 
-      // Step 2: Simulate Payment & Gateway Webhook
-      addLog(`[Gateway] Simulating checkout scenario: ${scenario} via ${method}`, 'info');
+      await new Promise((r) => setTimeout(r, 400));
+
+      addLog(`[Gateway Sim] POST /api/payments/simulate | Scenario: ${scenario} (${method})`, 'info');
       const simRes = await simulatePayment({
         order_id: orderRes.order.id,
         scenario,
         method
       });
 
-      addLog(`[Payment Event] Gateway Payment ID: ${simRes.payment.gateway_payment_id} | Status: ${simRes.payment.status}`, simRes.payment.status === 'SUCCESS' ? 'success' : 'error');
-      addLog(`[Webhook Ingestion] HMAC-SHA256 signature generated & validated. Event enqueued.`, 'info');
+      if (simRes.error) {
+        throw new Error(simRes.error);
+      }
 
-      await new Promise(r => setTimeout(r, 600));
+      addLog(
+        `[Payment Event] ${simRes.payment.gateway_payment_id} | Status: ${simRes.payment.status}`,
+        simRes.payment.status === 'SUCCESS' ? 'success' : 'error'
+      );
+      addLog(`[HMAC-SHA256] Webhook ${simRes.webhook_event?.event_id} signed & enqueued to worker`, 'info');
+
+      await new Promise((r) => setTimeout(r, 450));
 
       if (scenario === 'SUCCESS') {
-        addLog(`[BullMQ Worker] ACID transaction executed. Balanced DEBIT/CREDIT ledger entries committed.`, 'success');
+        addLog(`[ACID Worker] Balanced DEBIT/CREDIT entries committed to ledger_entries`, 'success');
       } else {
-        addLog(`[Payment Failed] Captured error code: ${simRes.payment.error_code}. Order marked FAILED.`, 'error');
+        addLog(`[Decline Captured] Error code ${simRes.payment.error_code}. Order marked FAILED.`, 'error');
       }
 
       setResultData({ order: orderRes.order, payment: simRes.payment, webhook: simRes.webhook_event });
       setCurrentStep(2);
       if (onSuccess) onSuccess();
     } catch (err) {
-      addLog(`[Fatal Error] Simulation failed: ${err.message}`, 'error');
+      addLog(`[Error] Simulation aborted: ${err.message}`, 'error');
       setCurrentStep(2);
     } finally {
       setIsLoading(false);
@@ -93,228 +116,282 @@ export default function CheckoutSimulatorModal({ isOpen, onClose, onSuccess }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm">
-      <motion.div
-        initial={{ opacity: 0, scale: 0.95 }}
-        animate={{ opacity: 1, scale: 1 }}
-        exit={{ opacity: 0, scale: 0.95 }}
-        className="w-full max-w-2xl bg-white rounded-2xl shadow-2xl border border-surface-border overflow-hidden flex flex-col max-h-[90vh]"
-      >
-        {/* Header */}
-        <div className="px-6 py-4 border-b border-surface-border flex items-center justify-between bg-slate-50/50">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-fintech-50 text-fintech-600 border border-fintech-100">
-              <CreditCard className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="font-bold text-slate-900 text-base">Fintech Checkout & Webhook Simulator</h3>
-              <p className="text-xs text-slate-500">Test real payment pipelines, HMAC webhooks, and double-entry postings</p>
-            </div>
-          </div>
-          <button
+    <AnimatePresence>
+      {isOpen && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4">
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+            className="fixed inset-0 bg-black/70 backdrop-blur-sm"
+          />
+
+          <motion.div
+            initial={{ opacity: 0, y: 24, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 24, scale: 0.98 }}
+            transition={{ duration: 0.18 }}
+            className="relative z-10 w-full sm:max-w-2xl bg-[var(--bg-surface)] border border-hairline sm:rounded-2xl rounded-t-2xl shadow-elevated overflow-hidden flex flex-col max-h-[92vh]"
           >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        {/* Content Body */}
-        <div className="p-6 overflow-y-auto space-y-5">
-          {currentStep === 0 && (
-            <div className="space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">Customer Name</label>
-                  <input
-                    type="text"
-                    value={customerName}
-                    onChange={(e) => setCustomerName(e.target.value)}
-                    className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-fintech-500 font-medium"
-                  />
+            {/* Header */}
+            <div className="px-4 sm:px-6 py-4 border-b border-hairline flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="p-2 rounded-lg surface-elevated text-[#5E6AD2] shrink-0">
+                  <CreditCard className="w-4 h-4" />
                 </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">Customer Email</label>
-                  <input
-                    type="email"
-                    value={customerEmail}
-                    onChange={(e) => setCustomerEmail(e.target.value)}
-                    className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-fintech-500 font-medium"
-                  />
+                <div className="min-w-0">
+                  <h3 className="font-semibold text-primary-ink text-sm truncate">
+                    Checkout & Webhook Pipeline Simulator
+                  </h3>
+                  <p className="text-[11px] text-secondary-ink truncate">
+                    Exercises Redis idempotency, HMAC-SHA256 webhooks & ACID ledger posting
+                  </p>
                 </div>
               </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">Amount (₹ INR)</label>
-                  <div className="relative">
-                    <span className="absolute left-3.5 top-2 text-slate-400 text-sm font-semibold">₹</span>
-                    <input
-                      type="number"
-                      value={amountRupees}
-                      onChange={(e) => setAmountRupees(e.target.value)}
-                      className="w-full pl-8 pr-3.5 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-fintech-500 font-mono font-semibold"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">Payment Method</label>
-                  <select
-                    value={method}
-                    onChange={(e) => setMethod(e.target.value)}
-                    className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-fintech-500 font-medium bg-white"
-                  >
-                    <option value="UPI">UPI (Fast Checkout)</option>
-                    <option value="CARD">Credit/Debit Card (3DS 2.0)</option>
-                    <option value="NETBANKING">Net Banking</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* Idempotency Key */}
-              <div className="p-3.5 rounded-xl bg-blue-50/60 border border-blue-100">
-                <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-xs font-bold text-fintech-900 flex items-center gap-1.5">
-                    <ShieldCheck className="w-3.5 h-3.5 text-fintech-600" />
-                    Redis Idempotency Key (Header)
-                  </span>
-                  <button
-                    onClick={handleGenerateNewKey}
-                    type="button"
-                    className="text-[11px] font-semibold text-fintech-600 hover:text-fintech-800 flex items-center gap-1"
-                  >
-                    <RefreshCw className="w-3 h-3" /> New Key
-                  </button>
-                </div>
-                <input
-                  type="text"
-                  value={idempotencyKey}
-                  onChange={(e) => setIdempotencyKey(e.target.value)}
-                  className="w-full px-3 py-1.5 text-xs font-mono bg-white border border-blue-200 rounded-lg text-slate-700 focus:outline-none"
-                />
-                <p className="text-[11px] text-slate-500 mt-1">
-                  Re-submitting with the same key will return cached results with <code>X-Cache: HIT</code>.
-                </p>
-              </div>
-
-              {/* Simulation Scenarios */}
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Simulation Scenario</label>
-                <div className="grid grid-cols-2 gap-2.5">
-                  {[
-                    { id: 'SUCCESS', label: '✅ Payment Success', desc: 'Captures & balances ledger' },
-                    { id: 'FAILED_U16', label: '❌ Bank Decline (U16)', desc: 'Daily limit / insufficient balance' },
-                    { id: 'FAILED_RISK', label: '⚠️ Risk Engine Block', desc: 'High fraud probability score' },
-                    { id: 'FAILED_ISSUER_DOWN', label: '⏱️ Issuing Bank Down', desc: 'Core bank switch timeout' }
-                  ].map((sc) => (
-                    <button
-                      key={sc.id}
-                      type="button"
-                      onClick={() => setScenario(sc.id)}
-                      className={`p-3 rounded-xl border text-left transition-all ${
-                        scenario === sc.id
-                          ? 'border-fintech-600 bg-blue-50/50 ring-2 ring-blue-100'
-                          : 'border-slate-200 hover:bg-slate-50'
-                      }`}
-                    >
-                      <div className="text-xs font-bold text-slate-800">{sc.label}</div>
-                      <div className="text-[11px] text-slate-500 mt-0.5">{sc.desc}</div>
-                    </button>
-                  ))}
-                </div>
-              </div>
+              <button
+                type="button"
+                onClick={onClose}
+                className="p-1.5 rounded-lg text-secondary-ink hover:text-primary-ink surface-elevated transition-colors shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
             </div>
-          )}
 
-          {/* Execution Progress & Terminal Logs */}
-          {(currentStep === 1 || currentStep === 2) && (
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Terminal className="w-4 h-4 text-slate-600" />
-                  <span className="text-xs font-bold uppercase tracking-wider text-slate-600">
-                    Live Transaction Pipeline Logs
-                  </span>
-                </div>
-                {isLoading && (
-                  <span className="flex items-center gap-1.5 text-xs font-semibold text-fintech-600">
-                    <RefreshCw className="w-3.5 h-3.5 animate-spin" /> Processing ACID Pipeline...
-                  </span>
-                )}
-              </div>
-
-              <div className="bg-slate-900 rounded-xl p-4 font-mono text-xs text-slate-300 max-h-60 overflow-y-auto space-y-1.5 shadow-inner">
-                {logs.map((l, i) => (
-                  <div key={i} className="flex items-start gap-2 leading-relaxed">
-                    <span className="text-slate-500 select-none">[{l.time}]</span>
-                    <span className={
-                      l.type === 'success' ? 'text-emerald-400 font-semibold' :
-                      l.type === 'error' ? 'text-rose-400 font-semibold' :
-                      l.type === 'warning' ? 'text-amber-300 font-semibold' :
-                      'text-slate-300'
-                    }>
-                      {l.msg}
-                    </span>
+            {/* Body */}
+            <div className="p-4 sm:p-6 overflow-y-auto space-y-4">
+              {currentStep === 0 && (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-medium text-secondary-ink mb-1.5">
+                        Customer Name
+                      </label>
+                      <input
+                        type="text"
+                        value={customerName}
+                        onChange={(e) => setCustomerName(e.target.value)}
+                        className="w-full px-3 py-2 text-xs rounded-lg surface-elevated text-primary-ink focus:outline-none focus:ring-1 focus:ring-[#5E6AD2]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-medium text-secondary-ink mb-1.5">
+                        Customer Email
+                      </label>
+                      <input
+                        type="email"
+                        value={customerEmail}
+                        onChange={(e) => setCustomerEmail(e.target.value)}
+                        className="w-full px-3 py-2 text-xs rounded-lg surface-elevated text-primary-ink focus:outline-none focus:ring-1 focus:ring-[#5E6AD2]"
+                      />
+                    </div>
                   </div>
-                ))}
-              </div>
 
-              {resultData && (
-                <div className="p-4 rounded-xl border border-emerald-200 bg-emerald-50/60 flex items-start gap-3">
-                  <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
-                  <div>
-                    <h4 className="text-xs font-bold text-emerald-900">Pipeline Execution Finished</h4>
-                    <p className="text-xs text-emerald-700 mt-0.5">
-                      Order <strong>{resultData.order.id}</strong> recorded. Gateway payment <strong>{resultData.payment.gateway_payment_id}</strong> processed. Double-entry ledger accounts balanced.
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-medium text-secondary-ink mb-1.5">
+                        Amount (INR ₹)
+                      </label>
+                      <div className="relative">
+                        <span className="absolute left-3 top-2 text-muted-ink text-xs font-mono">₹</span>
+                        <input
+                          type="number"
+                          min="1"
+                          value={amountRupees}
+                          onChange={(e) => setAmountRupees(e.target.value)}
+                          className="w-full pl-7 pr-3 py-2 text-xs font-mono tabular-nums rounded-lg surface-elevated text-primary-ink focus:outline-none focus:ring-1 focus:ring-[#5E6AD2]"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-medium text-secondary-ink mb-1.5">
+                        Payment Rail
+                      </label>
+                      <select
+                        value={method}
+                        onChange={(e) => setMethod(e.target.value)}
+                        className="w-full px-3 py-2 text-xs rounded-lg surface-elevated text-primary-ink focus:outline-none focus:ring-1 focus:ring-[#5E6AD2]"
+                      >
+                        <option value="UPI">UPI Intent</option>
+                        <option value="CARD">Card (3DS 2.0)</option>
+                        <option value="NETBANKING">NetBanking</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* Idempotency Header */}
+                  <div className="p-3 rounded-lg surface-elevated space-y-2">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <span className="text-[11px] font-medium text-primary-ink flex items-center gap-1.5">
+                        <ShieldCheck className="w-3.5 h-3.5 text-[#5E6AD2]" />
+                        Idempotency-Key Header
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={handleCopyKey}
+                          className="text-[11px] font-mono text-secondary-ink hover:text-primary-ink flex items-center gap-1"
+                        >
+                          <Copy className="w-3 h-3" /> {copiedKey ? 'Copied' : 'Copy'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleGenerateNewKey}
+                          className="text-[11px] font-mono text-[#5E6AD2] hover:text-[#6C78E0] flex items-center gap-1"
+                        >
+                          <RefreshCw className="w-3 h-3" /> Rotate
+                        </button>
+                      </div>
+                    </div>
+                    <input
+                      type="text"
+                      value={idempotencyKey}
+                      onChange={(e) => setIdempotencyKey(e.target.value)}
+                      className="w-full px-2.5 py-1.5 text-xs font-mono rounded-md bg-[var(--bg-canvas)] border border-hairline text-primary-ink focus:outline-none focus:ring-1 focus:ring-[#5E6AD2]"
+                    />
+                    <p className="text-[11px] text-muted-ink">
+                      Re-submitting an unchanged key triggers a Redis cache hit (<code className="font-mono">X-Cache: HIT</code>) without duplicate charges.
                     </p>
+                  </div>
+
+                  {/* Scenarios */}
+                  <div>
+                    <label className="block text-[11px] font-medium text-secondary-ink mb-2">
+                      Execution Scenario
+                    </label>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {SCENARIOS.map((sc) => {
+                        const selected = scenario === sc.id;
+                        return (
+                          <button
+                            key={sc.id}
+                            type="button"
+                            onClick={() => setScenario(sc.id)}
+                            className={`p-3 rounded-lg border text-left transition-all ${
+                              selected
+                                ? 'border-[#5E6AD2] bg-[#5E6AD2]/10'
+                                : 'border-hairline surface-elevated hover:border-hairline-strong'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs font-medium text-primary-ink">{sc.label}</span>
+                              <span className="text-[10px] font-mono text-muted-ink">{sc.tag}</span>
+                            </div>
+                            <p className="text-[11px] text-secondary-ink mt-1">{sc.desc}</p>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                 </div>
               )}
-            </div>
-          )}
-        </div>
 
-        {/* Footer */}
-        <div className="px-6 py-4 border-t border-surface-border bg-slate-50 flex items-center justify-between">
-          {currentStep === 0 ? (
-            <>
-              <button
-                onClick={onClose}
-                className="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-900"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleExecute}
-                disabled={isLoading}
-                className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold bg-fintech-600 hover:bg-fintech-700 text-white shadow-md shadow-blue-600/25 transition-all"
-              >
-                <span>Trigger Live Simulation</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
-            </>
-          ) : (
-            <>
-              <button
-                onClick={() => {
-                  setCurrentStep(0);
-                  handleGenerateNewKey();
-                }}
-                className="px-4 py-2 text-xs font-semibold text-fintech-700 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100"
-              >
-                Simulate Another
-              </button>
-              <button
-                onClick={onClose}
-                className="px-5 py-2 text-xs font-bold bg-slate-800 text-white rounded-lg hover:bg-slate-900"
-              >
-                Done
-              </button>
-            </>
-          )}
+              {(currentStep === 1 || currentStep === 2) && (
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <span className="flex items-center gap-2 text-[11px] font-mono uppercase tracking-wider text-secondary-ink">
+                      <Terminal className="w-3.5 h-3.5 text-[#5E6AD2]" />
+                      Pipeline Telemetry
+                    </span>
+                    {isLoading && (
+                      <span className="flex items-center gap-1.5 text-[11px] font-mono text-[#5E6AD2]">
+                        <RefreshCw className="w-3 h-3 animate-spin" /> Executing...
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="bg-[#08090C] border border-white/10 rounded-lg p-3.5 font-mono text-[11px] text-slate-300 max-h-60 overflow-y-auto space-y-1.5">
+                    {logs.map((l, i) => (
+                      <div key={i} className="flex items-start gap-2 leading-relaxed">
+                        <span className="text-slate-500 shrink-0 tabular-nums">[{l.time}]</span>
+                        <span
+                          className={
+                            l.type === 'success'
+                              ? 'text-emerald-400'
+                              : l.type === 'error'
+                              ? 'text-rose-400'
+                              : l.type === 'warning'
+                              ? 'text-amber-300'
+                              : 'text-slate-300'
+                          }
+                        >
+                          {l.msg}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+
+                  {resultData && (
+                    <div className="p-3.5 rounded-lg border border-emerald-500/25 bg-emerald-500/10 flex items-start gap-3">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                      <div className="text-xs text-primary-ink space-y-0.5">
+                        <div className="font-medium">Execution Complete</div>
+                        <p className="text-[11px] text-secondary-ink font-mono">
+                          Order {resultData.order.id} • Payment {resultData.payment.gateway_payment_id}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Footer */}
+            <div className="px-4 sm:px-6 py-3.5 border-t border-hairline surface-elevated flex items-center justify-between gap-3">
+              {currentStep === 0 ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    className="px-3.5 py-2 text-xs font-medium text-secondary-ink hover:text-primary-ink"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleExecute}
+                    disabled={isLoading}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-medium bg-[#5E6AD2] hover:bg-[#6C78E0] text-white transition-colors"
+                  >
+                    <span>Run Simulation</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setCurrentStep(0)}
+                    className="px-3.5 py-2 text-xs font-medium rounded-lg surface-panel text-primary-ink hover:border-hairline-strong"
+                  >
+                    Re-run / Same Key
+                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCurrentStep(0);
+                        handleGenerateNewKey();
+                      }}
+                      className="px-3.5 py-2 text-xs font-medium rounded-lg surface-panel text-secondary-ink hover:text-primary-ink"
+                    >
+                      New Key
+                    </button>
+                    <button
+                      type="button"
+                      onClick={onClose}
+                      className="px-4 py-2 text-xs font-medium rounded-lg bg-[#5E6AD2] hover:bg-[#6C78E0] text-white"
+                    >
+                      Done
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          </motion.div>
         </div>
-      </motion.div>
-    </div>
+      )}
+    </AnimatePresence>
   );
 }

@@ -2,6 +2,12 @@
 import { db } from './index.js';
 
 export async function seedSampleData() {
+  const existingOrders = await db.orders.list(1);
+  if (existingOrders && existingOrders.length > 0) {
+    console.log('[Seed] Existing orders detected. Skipping sample seed.');
+    return;
+  }
+
   console.log('[Seed] Seeding realistic sample fintech data...');
 
   // 1. Order 1 - Paid UPI transaction (₹2,499.00 -> 249900 paise)

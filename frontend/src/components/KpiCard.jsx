@@ -1,43 +1,51 @@
 import React from 'react';
 import { motion } from 'framer-motion';
+import StatusBadge from './StatusBadge';
 
-export default function KpiCard({ title, value, subtitle, icon: Icon, badge, badgeColor = 'emerald', alert = false }) {
-  const badgeClasses = {
-    emerald: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-    blue: 'bg-blue-50 text-blue-700 border-blue-200',
-    amber: 'bg-amber-50 text-amber-700 border-amber-200',
-    red: 'bg-rose-50 text-rose-700 border-rose-200'
-  };
-
+export default function KpiCard({
+  title,
+  value,
+  subtitle,
+  icon: Icon,
+  badge,
+  badgeTone = 'normal',
+  alert = false,
+  monoValue = true,
+  index = 0
+}) {
   return (
     <motion.div
-      initial={{ opacity: 0, y: 15 }}
+      initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3 }}
-      className={`bg-white rounded-2xl p-5 border shadow-xs hover:shadow-md transition-shadow relative overflow-hidden ${
-        alert ? 'border-amber-300 ring-2 ring-amber-100' : 'border-surface-border'
+      transition={{ duration: 0.2, delay: index * 0.04 }}
+      className={`surface-panel rounded-xl p-4 sm:p-5 transition-colors hover:border-hairline-strong ${
+        alert ? 'ring-1 ring-amber-500/35 border-amber-500/40' : ''
       }`}
     >
-      <div className="flex items-center justify-between mb-3">
-        <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">{title}</span>
+      <div className="flex items-center justify-between gap-2 mb-3">
+        <span className="text-[11px] font-medium text-muted-ink uppercase tracking-[0.06em] truncate">
+          {title}
+        </span>
         {Icon && (
-          <div className="p-2 rounded-xl bg-slate-50 border border-slate-100 text-slate-600">
-            <Icon className="w-4 h-4" />
+          <div className="p-1.5 rounded-lg surface-elevated text-secondary-ink shrink-0">
+            <Icon className="w-3.5 h-3.5" />
           </div>
         )}
       </div>
 
-      <div className="flex items-baseline gap-2 mb-2">
-        <span className="text-2xl font-bold tracking-tight text-slate-900 font-sans">{value}</span>
-        {badge && (
-          <span className={`text-[11px] font-bold px-2 py-0.5 rounded-md border ${badgeClasses[badgeColor] || badgeClasses.emerald}`}>
-            {badge}
-          </span>
-        )}
+      <div className="flex items-baseline justify-between gap-2 flex-wrap mb-1.5">
+        <span
+          className={`text-xl sm:text-2xl font-semibold tracking-tight text-primary-ink tabular-nums ${
+            monoValue ? 'font-mono' : 'font-sans'
+          }`}
+        >
+          {value}
+        </span>
+        {badge && <StatusBadge label={badge} tone={badgeTone} dot={true} />}
       </div>
 
       {subtitle && (
-        <p className="text-xs text-slate-500 flex items-center gap-1">
+        <p className="text-[11px] text-secondary-ink leading-relaxed tabular-nums truncate">
           {subtitle}
         </p>
       )}

@@ -1,8 +1,13 @@
 -- PayPulse AI Database Schema
 -- Autonomous Payment Ledger, Reconciliation & Dispute Resolution Engine
 
--- Enable UUID extension if supported
-CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+-- Enable UUID extension if supported and permitted
+DO $$
+BEGIN
+    CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+EXCEPTION
+    WHEN insufficient_privilege THEN NULL;
+END $$;
 
 -- 1. Orders Table
 CREATE TABLE IF NOT EXISTS orders (
