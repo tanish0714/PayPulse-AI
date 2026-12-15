@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { motion } from 'framer-motion';
 import {
   Scale,
   ShieldCheck,
@@ -90,7 +91,6 @@ export default function ReconciliationDisputeView({ orders = [], preselectedOrde
         device_fingerprint: 'fp_chrome_win11_89f02'
       });
 
-      // Normalize both live FastAPI response and backend fallback response
       const normalized = res?.rebuttal_packet
         ? {
             ...res,
@@ -147,12 +147,12 @@ export default function ReconciliationDisputeView({ orders = [], preselectedOrde
 
   return (
     <div className="space-y-5">
-      {/* Sub-navigation bar */}
+      {/* Sub-navigation bar with sliding pill */}
       <div className="surface-panel rounded-xl p-1.5 grid grid-cols-3 sm:flex sm:items-center gap-1">
         {[
           { id: 'reconcile', label: 'Settlement Reconciliation', shortLabel: 'Reconcile', icon: Scale },
-          { id: 'dispute', label: 'Chargeback Rebuttal', shortLabel: 'Disputes', icon: ShieldCheck },
-          { id: 'decline', label: 'Smart Decline Recovery', shortLabel: 'Declines', icon: Sparkles }
+          { id: 'dispute', label: 'Chargeback Defense', shortLabel: 'Disputes', icon: ShieldCheck },
+          { id: 'decline', label: 'Decline Recovery', shortLabel: 'Declines', icon: Sparkles }
         ].map((tab) => {
           const Icon = tab.icon;
           const active = activeSubTab === tab.id;
@@ -161,15 +161,20 @@ export default function ReconciliationDisputeView({ orders = [], preselectedOrde
               key={tab.id}
               type="button"
               onClick={() => setActiveSubTab(tab.id)}
-              className={`flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 px-2 sm:px-3.5 py-2 rounded-lg text-[11px] sm:text-xs font-medium transition-colors whitespace-nowrap ${
-                active
-                  ? 'surface-elevated text-primary-ink border border-hairline-strong'
-                  : 'text-secondary-ink hover:text-primary-ink'
+              className={`relative flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 px-2 sm:px-3.5 py-2 rounded-lg text-[11px] sm:text-xs font-medium transition-colors whitespace-nowrap ${
+                active ? 'text-primary-ink' : 'text-secondary-ink hover:text-primary-ink'
               }`}
             >
-              <Icon className={`w-3.5 h-3.5 shrink-0 ${active ? 'text-[#5E6AD2]' : 'text-muted-ink'}`} />
-              <span className="hidden sm:inline">{tab.label}</span>
-              <span className="sm:hidden">{tab.shortLabel}</span>
+              {active && (
+                <motion.div
+                  layoutId="ai-subtab-pill"
+                  transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                  className="absolute inset-0 rounded-lg surface-elevated border border-hairline-strong"
+                />
+              )}
+              <Icon className={`relative z-10 w-3.5 h-3.5 shrink-0 ${active ? 'text-teal-400' : 'text-muted-ink'}`} />
+              <span className="relative z-10 hidden sm:inline">{tab.label}</span>
+              <span className="relative z-10 sm:hidden">{tab.shortLabel}</span>
             </button>
           );
         })}
@@ -177,26 +182,31 @@ export default function ReconciliationDisputeView({ orders = [], preselectedOrde
 
       {/* 1. RECONCILIATION */}
       {activeSubTab === 'reconcile' && (
-        <div className="space-y-4">
+        <motion.div
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="space-y-4"
+        >
           <div className="surface-panel rounded-xl p-4 sm:p-5 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h2 className="text-sm font-semibold text-primary-ink">
-                    Deterministic Ledger vs. Settlement Matcher
+                  <h2 className="font-display text-sm font-semibold text-primary-ink tracking-tight">
+                    Settlement vs. Internal Ledger
                   </h2>
-                  <StatusBadge label="Exact Math + Gemini" tone="accent" dot={false} />
+                  <StatusBadge label="Exact Paise Diff + Gemini" tone="accent" dot={false} />
                 </div>
                 <p className="text-[11px] text-secondary-ink mt-0.5">
-                  Executes zero-hallucination paise diffing in Python before invoking Gemini root-cause analysis
+                  Computes deterministic line-item variances before diagnosing root causes
                 </p>
               </div>
 
-              <button
+              <motion.button
+                whileTap={{ scale: 0.97 }}
                 type="button"
                 onClick={handleRunReconciliation}
                 disabled={isReconciling}
-                className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs font-medium bg-[#5E6AD2] hover:bg-[#6C78E0] text-white transition-colors shrink-0"
+                className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950 hover:opacity-95 transition-all shrink-0"
               >
                 {isReconciling ? (
                   <>
@@ -209,7 +219,7 @@ export default function ReconciliationDisputeView({ orders = [], preselectedOrde
                     <span>Run Reconciliation</span>
                   </>
                 )}
-              </button>
+              </motion.button>
             </div>
 
             {reconcileError && (
@@ -218,7 +228,6 @@ export default function ReconciliationDisputeView({ orders = [], preselectedOrde
               </div>
             )}
 
-            {/* Side-by-side batch inputs */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
               <div className="p-3.5 rounded-lg surface-elevated space-y-2.5">
                 <div className="flex items-center justify-between text-[11px]">
@@ -263,10 +272,16 @@ export default function ReconciliationDisputeView({ orders = [], preselectedOrde
           </div>
 
           {reconcileResult && (
-            <div className="surface-panel rounded-xl p-4 sm:p-5 space-y-4">
+            <motion.div
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="surface-panel rounded-xl p-4 sm:p-5 space-y-4"
+            >
               <div className="flex items-center justify-between gap-2 flex-wrap pb-3 border-b border-hairline">
                 <div>
-                  <h3 className="text-sm font-semibold text-primary-ink">Discrepancy Report & AI Diagnosis</h3>
+                  <h3 className="font-display text-sm font-semibold text-primary-ink">
+                    Variances &amp; Corrective Action
+                  </h3>
                   {reconSummary && (
                     <p className="text-[11px] font-mono text-secondary-ink mt-0.5 tabular-nums">
                       Matched: {reconSummary.matched_records_count ?? reconSummary.matched_records ?? 0} ·
@@ -287,7 +302,7 @@ export default function ReconciliationDisputeView({ orders = [], preselectedOrde
                     className="p-3 rounded-lg surface-elevated border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
                   >
                     <div className="space-y-0.5">
-                      <div className="font-mono font-medium text-amber-500">
+                      <div className="font-mono font-medium text-amber-400">
                         {d.reference_id || d.order_id} · {d.type || 'SETTLEMENT_VARIANCE'}
                       </div>
                       <p className="text-[11px] text-secondary-ink">{d.description || d.issue}</p>
@@ -299,27 +314,33 @@ export default function ReconciliationDisputeView({ orders = [], preselectedOrde
                 ))}
               </div>
 
-              <div className="p-4 rounded-lg bg-[#08090C] border border-white/10 space-y-2">
-                <div className="text-[11px] font-mono text-[#9AA3F2] uppercase tracking-wider">
-                  Gemini Root-Cause Analysis & Corrective Journal
+              <div className="p-4 rounded-lg bg-[#060608] border border-white/10 space-y-2">
+                <div className="text-[11px] font-mono text-teal-400 uppercase tracking-wider">
+                  Audit Summary &amp; Recommended Journal
                 </div>
-                <div className="text-xs text-slate-200 whitespace-pre-wrap leading-relaxed">
+                <div className="text-xs text-zinc-200 whitespace-pre-wrap leading-relaxed">
                   {reconcileResult.ai_root_cause_analysis}
                 </div>
               </div>
-            </div>
+            </motion.div>
           )}
-        </div>
+        </motion.div>
       )}
 
       {/* 2. DISPUTE REBUTTAL */}
       {activeSubTab === 'dispute' && (
-        <div className="surface-panel rounded-xl p-4 sm:p-5 space-y-5">
+        <motion.div
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="surface-panel rounded-xl p-4 sm:p-5 space-y-5"
+        >
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div>
-              <h2 className="text-sm font-semibold text-primary-ink">Chargeback Defense Packet Generator</h2>
+              <h2 className="font-display text-sm font-semibold text-primary-ink tracking-tight">
+                Chargeback Defense Packet
+              </h2>
               <p className="text-[11px] text-secondary-ink mt-0.5">
-                Compiles 3DS2 CAVV/ECI 05 telemetry, IP logs, and network rules into a bank-ready rebuttal letter
+                Assembles 3DS 2.0 logs, device fingerprints, and card-network rules into a formal rebuttal
               </p>
             </div>
 
@@ -327,7 +348,7 @@ export default function ReconciliationDisputeView({ orders = [], preselectedOrde
               <select
                 value={selectedOrderId}
                 onChange={(e) => setSelectedOrderId(e.target.value)}
-                className="px-3 py-2 text-xs font-mono rounded-lg surface-elevated text-primary-ink focus:outline-none focus:ring-1 focus:ring-[#5E6AD2]"
+                className="px-3 py-2 text-xs font-mono rounded-lg surface-elevated text-primary-ink focus:outline-none focus:ring-1 focus:ring-teal-400/60"
               >
                 {orders.length === 0 ? (
                   <option value="ord_demo_103">ord_demo_103 — Vikram Sethi</option>
@@ -340,11 +361,12 @@ export default function ReconciliationDisputeView({ orders = [], preselectedOrde
                 )}
               </select>
 
-              <button
+              <motion.button
+                whileTap={{ scale: 0.97 }}
                 type="button"
                 onClick={handleGenerateDispute}
                 disabled={isGeneratingDispute}
-                className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs font-medium bg-[#5E6AD2] hover:bg-[#6C78E0] text-white transition-colors shrink-0"
+                className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950 hover:opacity-95 transition-all shrink-0"
               >
                 {isGeneratingDispute ? (
                   <>
@@ -354,15 +376,19 @@ export default function ReconciliationDisputeView({ orders = [], preselectedOrde
                 ) : (
                   <>
                     <ShieldCheck className="w-3.5 h-3.5" />
-                    <span>Generate Packet</span>
+                    <span>Build Rebuttal Packet</span>
                   </>
                 )}
-              </button>
+              </motion.button>
             </div>
           </div>
 
           {disputePacket && (
-            <div className="space-y-4 pt-4 border-t border-hairline">
+            <motion.div
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="space-y-4 pt-4 border-t border-hairline"
+            >
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="p-3 rounded-lg surface-elevated">
                   <span className="block text-[10px] font-mono uppercase text-muted-ink">Case ID</span>
@@ -371,14 +397,14 @@ export default function ReconciliationDisputeView({ orders = [], preselectedOrde
                   </span>
                 </div>
                 <div className="p-3 rounded-lg surface-elevated">
-                  <span className="block text-[10px] font-mono uppercase text-muted-ink">Network Rule</span>
+                  <span className="block text-[10px] font-mono uppercase text-muted-ink">Reason Code</span>
                   <span className="font-mono text-xs font-semibold text-primary-ink">
                     {disputePacket.reason_code} · {disputePacket.reason_name}
                   </span>
                 </div>
                 <div className="p-3 rounded-lg surface-elevated">
-                  <span className="block text-[10px] font-mono uppercase text-muted-ink">Win Probability</span>
-                  <span className="font-mono text-xs font-semibold text-emerald-500 tabular-nums">
+                  <span className="block text-[10px] font-mono uppercase text-muted-ink">Win Likelihood</span>
+                  <span className="font-mono text-xs font-semibold text-emerald-400 tabular-nums">
                     {Math.round((disputePacket.win_probability_score || 0.85) * 100)}% Estimated
                   </span>
                 </div>
@@ -386,7 +412,7 @@ export default function ReconciliationDisputeView({ orders = [], preselectedOrde
 
               <div>
                 <h3 className="text-[11px] font-mono uppercase tracking-wider text-muted-ink mb-2">
-                  Evidence Checklist
+                  Supporting Evidence
                 </h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                   {disputePacket.evidence_checklist?.map((ev, i) => (
@@ -395,7 +421,7 @@ export default function ReconciliationDisputeView({ orders = [], preselectedOrde
                       className="p-2.5 rounded-lg surface-elevated flex items-center justify-between gap-2 text-xs"
                     >
                       <span className="flex items-center gap-2 text-primary-ink min-w-0">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                         <span className="truncate">{ev.item}</span>
                       </span>
                       <StatusBadge label={ev.status || (ev.verified ? 'VERIFIED' : 'ATTACHED')} tone="settled" dot={false} />
@@ -407,7 +433,7 @@ export default function ReconciliationDisputeView({ orders = [], preselectedOrde
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <h3 className="text-[11px] font-mono uppercase tracking-wider text-muted-ink">
-                    Formal Rebuttal Letter
+                    Bank-Ready Rebuttal Letter
                   </h3>
                   <div className="flex items-center gap-2">
                     <button
@@ -424,28 +450,34 @@ export default function ReconciliationDisputeView({ orders = [], preselectedOrde
                       className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium surface-elevated text-primary-ink hover:border-hairline-strong"
                     >
                       <Download className="w-3 h-3" />
-                      <span>Export .txt</span>
+                      <span>Download .txt</span>
                     </button>
                   </div>
                 </div>
 
-                <pre className="p-4 rounded-lg bg-[#08090C] border border-white/10 text-slate-200 font-mono text-[11px] whitespace-pre-wrap leading-relaxed max-h-80 overflow-y-auto">
+                <pre className="p-4 rounded-lg bg-[#060608] border border-white/10 text-zinc-200 font-mono text-[11px] whitespace-pre-wrap leading-relaxed max-h-80 overflow-y-auto">
                   {disputePacket.formal_letter}
                 </pre>
               </div>
-            </div>
+            </motion.div>
           )}
-        </div>
+        </motion.div>
       )}
 
       {/* 3. SMART DECLINE RECOVERY */}
       {activeSubTab === 'decline' && (
-        <div className="surface-panel rounded-xl p-4 sm:p-5 space-y-5">
+        <motion.div
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="surface-panel rounded-xl p-4 sm:p-5 space-y-5"
+        >
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div>
-              <h2 className="text-sm font-semibold text-primary-ink">Smart Payment Decline Recovery</h2>
+              <h2 className="font-display text-sm font-semibold text-primary-ink tracking-tight">
+                Decline Code Diagnostics &amp; Recovery
+              </h2>
               <p className="text-[11px] text-secondary-ink mt-0.5">
-                Translates raw NPCI/issuer decline codes into human diagnostics and optimal fallback payment rails
+                Translates raw issuer/NPCI decline codes into clear explanations and fallback routing
               </p>
             </div>
 
@@ -453,7 +485,7 @@ export default function ReconciliationDisputeView({ orders = [], preselectedOrde
               <select
                 value={declineCode}
                 onChange={(e) => setDeclineCode(e.target.value)}
-                className="px-3 py-2 text-xs font-mono rounded-lg surface-elevated text-primary-ink focus:outline-none focus:ring-1 focus:ring-[#5E6AD2]"
+                className="px-3 py-2 text-xs font-mono rounded-lg surface-elevated text-primary-ink focus:outline-none focus:ring-1 focus:ring-teal-400/60"
               >
                 <option value="ERR_U16">ERR_U16 — UPI Limit / Deficit</option>
                 <option value="RISK_BLOCK">RISK_BLOCK — Velocity Flag</option>
@@ -461,11 +493,12 @@ export default function ReconciliationDisputeView({ orders = [], preselectedOrde
                 <option value="INSUFFICIENT_FUNDS">INSUFFICIENT_FUNDS — Card Limit</option>
               </select>
 
-              <button
+              <motion.button
+                whileTap={{ scale: 0.97 }}
                 type="button"
                 onClick={handleDiagnoseDecline}
                 disabled={isDiagnosingDecline}
-                className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs font-medium bg-[#5E6AD2] hover:bg-[#6C78E0] text-white transition-colors shrink-0"
+                className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950 hover:opacity-95 transition-all shrink-0"
               >
                 {isDiagnosingDecline ? (
                   <>
@@ -475,21 +508,25 @@ export default function ReconciliationDisputeView({ orders = [], preselectedOrde
                 ) : (
                   <>
                     <Sparkles className="w-3.5 h-3.5" />
-                    <span>Diagnose & Recover</span>
+                    <span>Analyze Decline</span>
                   </>
                 )}
-              </button>
+              </motion.button>
             </div>
           </div>
 
           {declineResult && (
-            <div className="space-y-3 pt-4 border-t border-hairline">
+            <motion.div
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="space-y-3 pt-4 border-t border-hairline"
+            >
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <div>
                   <span className="font-mono text-xs font-semibold text-rose-400">
                     {declineResult.error_code}
                   </span>
-                  <h3 className="text-sm font-semibold text-primary-ink mt-0.5">
+                  <h3 className="font-display text-sm font-semibold text-primary-ink mt-0.5">
                     {declineResult.title || 'Gateway Decline Diagnosis'}
                   </h3>
                 </div>
@@ -506,20 +543,20 @@ export default function ReconciliationDisputeView({ orders = [], preselectedOrde
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div className="p-3.5 rounded-lg surface-elevated space-y-1.5">
-                  <div className="text-[10px] font-mono uppercase text-muted-ink">Plain-English Explanation</div>
+                  <div className="text-[10px] font-mono uppercase text-muted-ink">What Happened</div>
                   <p className="text-xs text-primary-ink leading-relaxed">
                     {declineResult.plain_english_explanation}
                   </p>
                 </div>
 
                 <div className="p-3.5 rounded-lg surface-elevated space-y-1.5">
-                  <div className="text-[10px] font-mono uppercase text-muted-ink">Recommended Fallback Action</div>
+                  <div className="text-[10px] font-mono uppercase text-muted-ink">Recovery Next Step</div>
                   <p className="text-xs text-primary-ink leading-relaxed">
                     {declineResult.recovery_strategy?.suggested_action ||
                       declineResult.recovery_strategy?.auto_action}
                   </p>
-                  <div className="pt-1 font-mono text-[11px] text-[#9AA3F2]">
-                    Route: {declineResult.recovery_strategy?.primary_recommendation}
+                  <div className="pt-1 font-mono text-[11px] text-teal-400">
+                    Fallback Rail: {declineResult.recovery_strategy?.primary_recommendation}
                     {declineResult.recovery_strategy?.suggested_method
                       ? ` (${declineResult.recovery_strategy.suggested_method})`
                       : ''}
@@ -528,13 +565,13 @@ export default function ReconciliationDisputeView({ orders = [], preselectedOrde
               </div>
 
               {declineResult.recovery_strategy?.ai_custom_analysis && (
-                <div className="p-3.5 rounded-lg bg-[#08090C] border border-white/10 text-xs text-slate-200 whitespace-pre-wrap leading-relaxed">
+                <div className="p-3.5 rounded-lg bg-[#060608] border border-white/10 text-xs text-zinc-200 whitespace-pre-wrap leading-relaxed">
                   {declineResult.recovery_strategy.ai_custom_analysis}
                 </div>
               )}
-            </div>
+            </motion.div>
           )}
-        </div>
+        </motion.div>
       )}
     </div>
   );

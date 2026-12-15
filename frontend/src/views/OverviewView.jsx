@@ -63,54 +63,59 @@ export default function OverviewView({
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
         <KpiCard
           index={0}
-          title="Gross Volume (GMV)"
+          title="Settled Volume"
           value={summary.totalGmvFormatted}
-          subtitle={`${summary.totalOrders} total orders processed`}
+          subtitle={`${summary.totalOrders} total orders across rails`}
           icon={IndianRupee}
           badge="Settled"
           badgeTone="settled"
         />
         <KpiCard
           index={1}
-          title="Ledger Invariant"
-          value={ledger.isBalanced ? 'BALANCED' : 'IMBALANCE'}
-          subtitle={`Sum(DEBIT) == Sum(CREDIT) · ${ledger.entryCount} entries`}
+          title="Ledger Integrity"
+          value={ledger.isBalanced ? 'Balanced' : 'Drift'}
+          subtitle={`${ledger.entryCount} double-entry postings`}
           icon={ShieldCheck}
-          badge={ledger.isBalanced ? 'Zero Variance' : 'Critical'}
+          badge={ledger.isBalanced ? '0.00 Variance' : 'Review'}
           badgeTone={ledger.isBalanced ? 'settled' : 'critical'}
           alert={!ledger.isBalanced}
-          monoValue={false}
         />
         <KpiCard
           index={2}
           title="Webhook Delivery"
           value={`${webhooks.successRate}%`}
-          subtitle={`${webhooks.total} HMAC-SHA256 verified events`}
+          subtitle={`${webhooks.total} signed callbacks ingested`}
           icon={Webhook}
           badge="HMAC-256"
           badgeTone="accent"
         />
         <KpiCard
           index={3}
-          title="Queue & DLQ"
+          title="Exception Queue"
           value={`${dlqTotal}`}
-          subtitle={`${queue.waiting || 0} queued · ${summary.disputeCount || 0} disputed`}
+          subtitle={`${queue.waiting || 0} waiting · ${summary.disputeCount || 0} open disputes`}
           icon={AlertOctagon}
-          badge={dlqTotal > 0 ? 'Inspect DLQ' : 'Nominal'}
+          badge={dlqTotal > 0 ? 'Action Needed' : 'Clear'}
           badgeTone={dlqTotal > 0 ? 'dlq' : 'normal'}
           alert={dlqTotal > 0}
         />
       </div>
 
-      {/* Main Feed + Optional Side Inspector */}
+      {/* Main Stream + Optional Inspector Drawer */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
-        <div className={`${inspectedOrder ? 'xl:col-span-8' : 'xl:col-span-12'} surface-panel rounded-xl overflow-hidden transition-all`}>
+        <div
+          className={`${
+            inspectedOrder ? 'xl:col-span-8' : 'xl:col-span-12'
+          } surface-panel rounded-xl overflow-hidden transition-all`}
+        >
           {/* Toolbar */}
           <div className="p-4 border-b border-hairline flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h2 className="text-sm font-semibold text-primary-ink">Transaction & Order Stream</h2>
-              <p className="text-[11px] text-secondary-ink">
-                Click any row to inspect payment attempts, error codes, or launch dispute defense
+              <h2 className="font-display text-sm font-semibold text-primary-ink tracking-tight">
+                Order Book &amp; Captures
+              </h2>
+              <p className="text-[11px] text-secondary-ink mt-0.5">
+                Select any row to inspect payment attempts or contest a dispute
               </p>
             </div>
 
@@ -119,10 +124,10 @@ export default function OverviewView({
                 <Search className="w-3.5 h-3.5 text-muted-ink absolute left-3 top-2.5" />
                 <input
                   type="text"
-                  placeholder="Filter ID, customer, ref..."
+                  placeholder="Search ID, buyer, ref..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  className="w-full sm:w-52 pl-8 pr-3 py-1.5 text-xs rounded-lg surface-elevated text-primary-ink placeholder:text-muted-ink focus:outline-none focus:ring-1 focus:ring-[#5E6AD2]"
+                  className="w-full sm:w-52 pl-8 pr-3 py-1.5 text-xs rounded-lg surface-elevated text-primary-ink placeholder:text-muted-ink focus:outline-none focus:ring-1 focus:ring-teal-400/60"
                 />
               </div>
 
@@ -149,12 +154,15 @@ export default function OverviewView({
           <div className="md:hidden divide-y divide-[var(--border-hairline)]">
             {filteredOrders.length === 0 ? (
               <div className="py-10 px-4 text-center text-xs text-muted-ink">
-                No orders match your filter.
+                No orders match this filter.
               </div>
             ) : (
-              filteredOrders.map((ord) => (
-                <div
+              filteredOrders.map((ord, idx) => (
+                <motion.div
                   key={ord.id}
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.2, delay: Math.min(idx * 0.03, 0.2) }}
                   onClick={() => setInspectedOrder(ord)}
                   className="p-4 space-y-2.5 active:bg-white/[0.02] cursor-pointer"
                 >
@@ -178,21 +186,21 @@ export default function OverviewView({
                       })}
                     </span>
                   </div>
-                </div>
+                </motion.div>
               ))
             )}
           </div>
 
-          {/* Desktop / Tablet Dense Table (>= md) */}
+          {/* Desktop Dense Table (>= md) */}
           <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-hairline surface-elevated text-[10px] font-mono uppercase tracking-[0.06em] text-muted-ink">
+                <tr className="border-b border-hairline surface-elevated text-[10px] font-mono uppercase tracking-[0.07em] text-muted-ink">
                   <th className="py-2.5 px-4 font-medium">Order / Ref</th>
-                  <th className="py-2.5 px-4 font-medium">Customer</th>
+                  <th className="py-2.5 px-4 font-medium">Buyer</th>
                   <th className="py-2.5 px-4 font-medium text-right">Amount</th>
                   <th className="py-2.5 px-4 font-medium">Status</th>
-                  <th className="py-2.5 px-4 font-medium">Created</th>
+                  <th className="py-2.5 px-4 font-medium">Timestamp</th>
                   <th className="py-2.5 px-4 font-medium text-right">Action</th>
                 </tr>
               </thead>
@@ -204,15 +212,18 @@ export default function OverviewView({
                     </td>
                   </tr>
                 ) : (
-                  filteredOrders.map((ord) => {
+                  filteredOrders.map((ord, idx) => {
                     const isSelected = inspectedOrder?.id === ord.id;
                     return (
-                      <tr
+                      <motion.tr
                         key={ord.id}
+                        initial={{ opacity: 0, y: 4 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.2, delay: Math.min(idx * 0.025, 0.25) }}
                         onClick={() => setInspectedOrder(ord)}
                         className={`cursor-pointer transition-colors ${
                           isSelected
-                            ? 'bg-[#5E6AD2]/10'
+                            ? 'bg-teal-400/10'
                             : 'hover:bg-black/[0.02] dark:hover:bg-white/[0.02]'
                         }`}
                       >
@@ -247,15 +258,15 @@ export default function OverviewView({
                             }}
                             className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium border transition-colors ${
                               ord.status === 'DISPUTED'
-                                ? 'bg-amber-500/10 text-amber-600 dark:text-amber-300 border-amber-500/30 hover:bg-amber-500/20'
+                                ? 'bg-amber-500/10 text-amber-500 border-amber-500/30 hover:bg-amber-500/20'
                                 : 'surface-elevated text-secondary-ink hover:text-primary-ink'
                             }`}
                           >
-                            <span>{ord.status === 'DISPUTED' ? 'Dispute' : 'Inspect AI'}</span>
+                            <span>{ord.status === 'DISPUTED' ? 'Contest' : 'Review'}</span>
                             <ArrowUpRight className="w-3 h-3" />
                           </button>
                         </td>
-                      </tr>
+                      </motion.tr>
                     );
                   })
                 )}
@@ -264,18 +275,19 @@ export default function OverviewView({
           </div>
         </div>
 
-        {/* Order Inspection Side Panel / Mobile Modal */}
+        {/* Order Inspection Drawer */}
         <AnimatePresence>
           {inspectedOrder && (
             <motion.div
-              initial={{ opacity: 0, x: 12 }}
+              initial={{ opacity: 0, x: 16 }}
               animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: 12 }}
+              exit={{ opacity: 0, x: 16 }}
+              transition={{ type: 'spring', damping: 28, stiffness: 320 }}
               className="xl:col-span-4 surface-panel rounded-xl overflow-hidden"
             >
               <div className="px-4 py-3 border-b border-hairline flex items-center justify-between">
                 <div className="flex items-center gap-2 min-w-0">
-                  <Terminal className="w-3.5 h-3.5 text-[#5E6AD2] shrink-0" />
+                  <Terminal className="w-3.5 h-3.5 text-teal-400 shrink-0" />
                   <span className="text-xs font-mono font-medium text-primary-ink truncate">
                     {inspectedOrder.id}
                   </span>
@@ -292,8 +304,8 @@ export default function OverviewView({
               <div className="p-4 space-y-4 text-xs">
                 <div className="flex items-baseline justify-between">
                   <div>
-                    <span className="text-[10px] font-mono uppercase text-muted-ink block">Order Amount</span>
-                    <span className="text-xl font-mono font-semibold text-primary-ink tabular-nums">
+                    <span className="text-[10px] font-mono uppercase text-muted-ink block">Order Total</span>
+                    <span className="text-xl font-display font-semibold text-primary-ink tabular-nums">
                       ₹{(inspectedOrder.amount / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                     </span>
                   </div>
@@ -306,17 +318,17 @@ export default function OverviewView({
                     <button
                       type="button"
                       onClick={() => handleCopy(inspectedOrder.merchant_order_id)}
-                      className="font-mono text-primary-ink flex items-center gap-1 hover:text-[#5E6AD2]"
+                      className="font-mono text-primary-ink flex items-center gap-1 hover:text-teal-400"
                     >
                       {inspectedOrder.merchant_order_id}
                       <Copy className="w-3 h-3" />
                     </button>
                   </div>
                   {copiedId === inspectedOrder.merchant_order_id && (
-                    <div className="text-[10px] text-emerald-500 text-right font-mono">Copied to clipboard</div>
+                    <div className="text-[10px] text-emerald-400 text-right font-mono">Copied</div>
                   )}
                   <div className="flex justify-between gap-2">
-                    <span className="text-muted-ink">Customer</span>
+                    <span className="text-muted-ink">Buyer</span>
                     <span className="text-primary-ink font-medium">{inspectedOrder.customer_name}</span>
                   </div>
                   <div className="flex justify-between gap-2">
@@ -335,7 +347,7 @@ export default function OverviewView({
                   </div>
                   {orderPayments.length === 0 ? (
                     <div className="p-3 rounded-lg surface-elevated text-[11px] text-muted-ink">
-                      No payment records associated yet.
+                      No payment attempts logged yet.
                     </div>
                   ) : (
                     orderPayments.map((pay) => (
@@ -362,9 +374,9 @@ export default function OverviewView({
                   <button
                     type="button"
                     onClick={() => onSelectOrderForDispute(inspectedOrder)}
-                    className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-[#5E6AD2] hover:bg-[#6C78E0] text-white transition-colors"
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950 hover:opacity-95 transition-all"
                   >
-                    <span>Open in AI Center</span>
+                    <span>Open Dispute Desk</span>
                     <ArrowUpRight className="w-3.5 h-3.5" />
                   </button>
                   <button

@@ -4,12 +4,11 @@ import {
   LayoutGrid,
   Scale,
   Webhook,
-  Cpu,
+  Compass,
   X,
-  Activity,
-  ShieldCheck,
-  Terminal
+  ShieldCheck
 } from 'lucide-react';
+import PayPulseLogo from './PayPulseLogo';
 
 export default function Sidebar({
   activeTab,
@@ -21,8 +20,8 @@ export default function Sidebar({
   dlqCount = 0
 }) {
   const navItems = [
-    { id: 'overview', label: 'Overview', icon: LayoutGrid, shortcut: '1' },
-    { id: 'ledger', label: 'Double-Entry Ledger', icon: Scale, shortcut: '2', badge: isBalanced ? null : 'ERR' },
+    { id: 'overview', label: 'Payment Operations', icon: LayoutGrid, shortcut: '1' },
+    { id: 'ledger', label: 'General Ledger', icon: Scale, shortcut: '2', badge: isBalanced ? null : 'ERR' },
     {
       id: 'webhooks',
       label: 'Webhooks & Chaos',
@@ -31,7 +30,7 @@ export default function Sidebar({
       badge: chaosActive ? 'CHAOS' : dlqCount > 0 ? `${dlqCount} DLQ` : null,
       badgeTone: chaosActive ? 'amber' : 'orange'
     },
-    { id: 'ai', label: 'Reconciliation & AI', icon: Cpu, shortcut: '4' }
+    { id: 'ai', label: 'Reconcile & Disputes', icon: Compass, shortcut: '4' }
   ];
 
   const handleSelect = (id) => {
@@ -42,22 +41,9 @@ export default function Sidebar({
   const renderNavContent = () => (
     <div className="flex flex-col h-full justify-between">
       <div>
-        {/* Brand Header */}
+        {/* Bespoke Brand Crest */}
         <div className="h-14 px-4 flex items-center justify-between border-b border-hairline">
-          <div className="flex items-center gap-2.5">
-            <div className="w-7 h-7 rounded-lg bg-[#5E6AD2] text-white flex items-center justify-center shadow-sm">
-              <Activity className="w-4 h-4" />
-            </div>
-            <div>
-              <div className="flex items-center gap-1.5">
-                <span className="font-semibold text-sm tracking-tight text-primary-ink">PayPulse</span>
-                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded surface-elevated text-secondary-ink">
-                  v1.0
-                </span>
-              </div>
-              <p className="text-[10px] text-muted-ink font-mono">LEDGER INFRA</p>
-            </div>
-          </div>
+          <PayPulseLogo />
 
           <button
             type="button"
@@ -69,10 +55,10 @@ export default function Sidebar({
           </button>
         </div>
 
-        {/* Navigation Links */}
+        {/* Navigation Links with Shared Layout Indicator */}
         <div className="p-3">
-          <div className="px-2.5 pb-2 text-[10px] font-mono uppercase tracking-[0.08em] text-muted-ink">
-            Workspace
+          <div className="px-2.5 pb-2 text-[10px] font-mono uppercase tracking-[0.09em] text-muted-ink">
+            Console
           </div>
           <nav className="space-y-1">
             {navItems.map((item) => {
@@ -85,20 +71,31 @@ export default function Sidebar({
                   onClick={() => handleSelect(item.id)}
                   className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-[13px] transition-colors relative ${
                     isActive
-                      ? 'surface-elevated text-primary-ink font-medium'
-                      : 'text-secondary-ink hover:text-primary-ink hover:bg-black/[0.03] dark:hover:bg-white/[0.03]'
+                      ? 'text-primary-ink font-medium'
+                      : 'text-secondary-ink hover:text-primary-ink hover:bg-black/[0.025] dark:hover:bg-white/[0.03]'
                   }`}
                 >
-                  <div className="flex items-center gap-2.5 min-w-0">
+                  {isActive && (
+                    <motion.div
+                      layoutId="sidebar-active-pill"
+                      transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                      className="absolute inset-0 rounded-lg surface-elevated border border-hairline-strong"
+                    />
+                  )}
+
+                  <div className="relative z-10 flex items-center gap-2.5 min-w-0">
+                    {isActive && (
+                      <span className="w-1 h-4 rounded-full bg-teal-400 -ml-1 mr-0.5 shrink-0" />
+                    )}
                     <Icon
-                      className={`w-4 h-4 shrink-0 ${
-                        isActive ? 'text-[#5E6AD2]' : 'text-muted-ink'
+                      className={`w-4 h-4 shrink-0 transition-colors ${
+                        isActive ? 'text-teal-500 dark:text-teal-400' : 'text-muted-ink'
                       }`}
                     />
                     <span className="truncate">{item.label}</span>
                   </div>
 
-                  <div className="flex items-center gap-1.5 shrink-0">
+                  <div className="relative z-10 flex items-center gap-1.5 shrink-0">
                     {item.badge ? (
                       <span
                         className={`text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded border ${
@@ -122,26 +119,27 @@ export default function Sidebar({
         </div>
       </div>
 
-      {/* Infrastructure Telemetry Footer */}
-      <div className="p-3 border-t border-hairline space-y-2.5">
+      {/* Footer Status Strip */}
+      <div className="p-3 border-t border-hairline">
         <div className="p-3 rounded-lg surface-elevated space-y-2">
           <div className="flex items-center justify-between">
             <span className="flex items-center gap-1.5 text-[11px] font-medium text-primary-ink">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
-              ACID Invariant
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+              Ledger Parity
             </span>
-            <span className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400">
-              {isBalanced ? 'PARITY OK' : 'BREACH'}
+            <span className="text-[10px] font-mono text-emerald-500 dark:text-emerald-400">
+              {isBalanced ? 'VERIFIED' : 'DRIFT'}
             </span>
           </div>
           <p className="text-[11px] text-muted-ink leading-relaxed">
-            Double-entry ledger enforced with Redis idempotency & BullMQ DLQ isolation.
+            Double-entry postings locked inside ACID transactions with HMAC-SHA256 verification.
           </p>
           <div className="pt-1.5 border-t border-hairline flex items-center justify-between text-[10px] font-mono text-muted-ink">
-            <span className="flex items-center gap-1">
-              <Terminal className="w-3 h-3" /> Express + FastAPI
+            <span>BullMQ · Redis</span>
+            <span className="inline-flex items-center gap-1 text-emerald-500">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              ONLINE
             </span>
-            <span>HMAC-256</span>
           </div>
         </div>
       </div>
@@ -150,8 +148,8 @@ export default function Sidebar({
 
   return (
     <>
-      {/* Desktop Persistent Sidebar */}
-      <aside className="hidden lg:block sticky top-0 h-screen w-64 shrink-0 border-r border-hairline bg-[var(--bg-surface)]">
+      {/* Desktop Sidebar */}
+      <aside className="hidden lg:block sticky top-0 h-screen w-64 shrink-0 border-r border-hairline bg-[var(--bg-surface)]/95 backdrop-blur-md">
         {renderNavContent()}
       </aside>
 
@@ -164,13 +162,13 @@ export default function Sidebar({
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setIsOpen(false)}
-              className="fixed inset-0 bg-black/60 backdrop-blur-sm"
+              className="fixed inset-0 bg-black/65 backdrop-blur-sm"
             />
             <motion.aside
               initial={{ x: '-100%' }}
               animate={{ x: 0 }}
               exit={{ x: '-100%' }}
-              transition={{ type: 'spring', damping: 28, stiffness: 300 }}
+              transition={{ type: 'spring', damping: 30, stiffness: 320 }}
               className="relative z-10 w-72 max-w-[82vw] h-full bg-[var(--bg-surface)] border-r border-hairline shadow-elevated"
             >
               {renderNavContent()}

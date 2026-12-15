@@ -23,7 +23,6 @@ export default function App() {
   const [theme, setTheme] = useState('dark');
   const [lastUpdated, setLastUpdated] = useState(null);
 
-  // Data states
   const [metrics, setMetrics] = useState(null);
   const [orders, setOrders] = useState([]);
   const [payments, setPayments] = useState([]);
@@ -76,7 +75,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] flex">
+    <div className="min-h-screen bg-architectural text-[var(--text-primary)] flex">
       <Sidebar
         activeTab={activeTab}
         setActiveTab={setActiveTab}
@@ -105,10 +104,10 @@ export default function App() {
           <AnimatePresence mode="wait">
             <motion.div
               key={activeTab}
-              initial={{ opacity: 0, y: 6 }}
+              initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -4 }}
-              transition={{ duration: 0.15 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
             >
               {activeTab === 'overview' && (
                 <OverviewView

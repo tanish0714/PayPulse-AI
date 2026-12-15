@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import {
   Zap,
   RotateCw,
@@ -50,8 +51,10 @@ export default function WebhookChaosView({ webhookData, chaosStatus, onRefresh }
 
   return (
     <div className="space-y-5">
-      {/* Chaos Control Plane */}
-      <div
+      {/* Chaos Control */}
+      <motion.div
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
         className={`surface-panel rounded-xl p-4 sm:p-5 transition-colors ${
           chaosEnabled ? 'border-amber-500/40 ring-1 ring-amber-500/20' : ''
         }`}
@@ -60,14 +63,16 @@ export default function WebhookChaosView({ webhookData, chaosStatus, onRefresh }
           <div className="flex items-start sm:items-center gap-3">
             <div
               className={`p-2.5 rounded-lg surface-elevated shrink-0 ${
-                chaosEnabled ? 'text-amber-500' : 'text-secondary-ink'
+                chaosEnabled ? 'text-amber-400' : 'text-secondary-ink'
               }`}
             >
               <Zap className={`w-4 h-4 ${chaosEnabled ? 'animate-pulse' : ''}`} />
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-sm font-semibold text-primary-ink">Chaos Fault-Injection Engine</h2>
+                <h2 className="font-display text-sm font-semibold text-primary-ink tracking-tight">
+                  Fault Injection &amp; Queue Resilience
+                </h2>
                 <StatusBadge
                   label={chaosEnabled ? 'ACTIVE' : 'STANDBY'}
                   tone={chaosEnabled ? 'warning' : 'pending'}
@@ -75,30 +80,31 @@ export default function WebhookChaosView({ webhookData, chaosStatus, onRefresh }
                 />
               </div>
               <p className="text-[11px] text-secondary-ink mt-0.5">
-                Injects duplicate webhook deliveries, worker latency, and transient 500s to verify idempotency and DLQ quarantine
+                Simulate duplicate callbacks, worker latency, and transient 500s to test retries and DLQ isolation
               </p>
             </div>
           </div>
 
-          <button
+          <motion.button
+            whileTap={{ scale: 0.97 }}
             type="button"
             onClick={() => handleToggleChaos()}
             disabled={isUpdatingChaos}
-            className={`px-4 py-2 rounded-lg text-xs font-medium transition-colors shrink-0 ${
+            className={`px-4 py-2 rounded-lg text-xs font-semibold transition-colors shrink-0 ${
               chaosEnabled
-                ? 'bg-amber-500 hover:bg-amber-600 text-black'
-                : 'surface-elevated text-primary-ink border border-hairline-strong hover:border-[#5E6AD2]'
+                ? 'bg-amber-400 hover:bg-amber-300 text-zinc-950'
+                : 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950 hover:opacity-95'
             }`}
           >
-            {isUpdatingChaos ? 'Applying...' : chaosEnabled ? 'Disable Chaos Mode' : 'Enable Chaos Mode'}
-          </button>
+            {isUpdatingChaos ? 'Updating...' : chaosEnabled ? 'Disable Fault Injection' : 'Enable Fault Injection'}
+          </motion.button>
         </div>
 
-        {/* Adjustable Chaos Parameters */}
+        {/* Sliders */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-4">
           <div className="p-3 rounded-lg surface-elevated space-y-2">
             <div className="flex items-center justify-between text-[11px]">
-              <span className="text-secondary-ink font-medium">Duplicate Webhook Rate</span>
+              <span className="text-secondary-ink font-medium">Duplicate Delivery Rate</span>
               <span className="font-mono text-primary-ink tabular-nums">{Math.round(duplicateRate * 100)}%</span>
             </div>
             <input
@@ -108,14 +114,14 @@ export default function WebhookChaosView({ webhookData, chaosStatus, onRefresh }
               step="0.1"
               value={duplicateRate}
               onChange={(e) => setDuplicateRate(parseFloat(e.target.value))}
-              className="w-full accent-[#5E6AD2]"
+              className="w-full accent-teal-400"
             />
-            <div className="text-[10px] font-mono text-muted-ink">Guarded by Redis SET EX 86400</div>
+            <div className="text-[10px] font-mono text-muted-ink">Filtered via Redis 24h key</div>
           </div>
 
           <div className="p-3 rounded-lg surface-elevated space-y-2">
             <div className="flex items-center justify-between text-[11px]">
-              <span className="text-secondary-ink font-medium">Worker Latency Injection</span>
+              <span className="text-secondary-ink font-medium">Worker Latency</span>
               <span className="font-mono text-primary-ink tabular-nums">{latencyMs} ms</span>
             </div>
             <input
@@ -125,14 +131,14 @@ export default function WebhookChaosView({ webhookData, chaosStatus, onRefresh }
               step="500"
               value={latencyMs}
               onChange={(e) => setLatencyMs(parseInt(e.target.value, 10))}
-              className="w-full accent-[#5E6AD2]"
+              className="w-full accent-teal-400"
             />
-            <div className="text-[10px] font-mono text-muted-ink">Non-blocking HTTP 200 SLA</div>
+            <div className="text-[10px] font-mono text-muted-ink">200 OK returned upfront</div>
           </div>
 
           <div className="p-3 rounded-lg surface-elevated space-y-2">
             <div className="flex items-center justify-between text-[11px]">
-              <span className="text-secondary-ink font-medium">Transient 500 Failure Rate</span>
+              <span className="text-secondary-ink font-medium">Transient 500 Rate</span>
               <span className="font-mono text-primary-ink tabular-nums">{Math.round(failureRate * 100)}%</span>
             </div>
             <input
@@ -142,21 +148,21 @@ export default function WebhookChaosView({ webhookData, chaosStatus, onRefresh }
               step="0.1"
               value={failureRate}
               onChange={(e) => setFailureRate(parseFloat(e.target.value))}
-              className="w-full accent-[#5E6AD2]"
+              className="w-full accent-teal-400"
             />
-            <div className="text-[10px] font-mono text-muted-ink">Routes to DLQ after 3 retries</div>
+            <div className="text-[10px] font-mono text-muted-ink">Quarantined to DLQ after 3 tries</div>
           </div>
         </div>
-      </div>
+      </motion.div>
 
-      {/* Dead Letter Queue Inspector */}
+      {/* DLQ Quarantine */}
       {dlqEvents.length > 0 && (
         <div className="surface-panel rounded-xl p-4 border-orange-500/35 space-y-3">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <div className="flex items-center gap-2">
-              <ShieldAlert className="w-4 h-4 text-orange-500" />
-              <h3 className="text-xs font-semibold text-primary-ink">
-                Dead Letter Queue (DLQ) Quarantine
+              <ShieldAlert className="w-4 h-4 text-orange-400" />
+              <h3 className="font-display text-xs font-semibold text-primary-ink">
+                Dead Letter Queue (Quarantined Jobs)
               </h3>
             </div>
             <StatusBadge label={`${metrics.dlq || dlqEvents.length} QUARANTINED`} tone="dlq" />
@@ -184,13 +190,15 @@ export default function WebhookChaosView({ webhookData, chaosStatus, onRefresh }
         </div>
       )}
 
-      {/* Webhook Events Table + Payload Drawer */}
+      {/* Webhook Audit Log + Payload Inspector */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
         <div className={`${inspectedEvent ? 'xl:col-span-7' : 'xl:col-span-12'} surface-panel rounded-xl overflow-hidden`}>
           <div className="p-4 border-b border-hairline flex items-center justify-between gap-3">
             <div>
-              <h3 className="text-sm font-semibold text-primary-ink">Webhook Audit Log</h3>
-              <p className="text-[11px] text-secondary-ink">
+              <h3 className="font-display text-sm font-semibold text-primary-ink tracking-tight">
+                Webhook Delivery Log
+              </h3>
+              <p className="text-[11px] text-secondary-ink mt-0.5 tabular-nums">
                 {metrics.total} total · {metrics.processed} processed · {metrics.queued || 0} queued · {metrics.dlq || 0} DLQ
               </p>
             </div>
@@ -235,20 +243,20 @@ export default function WebhookChaosView({ webhookData, chaosStatus, onRefresh }
           <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-hairline surface-elevated text-[10px] font-mono uppercase tracking-[0.06em] text-muted-ink">
+                <tr className="border-b border-hairline surface-elevated text-[10px] font-mono uppercase tracking-[0.07em] text-muted-ink">
                   <th className="py-2.5 px-4 font-medium">Event ID</th>
-                  <th className="py-2.5 px-4 font-medium">Type</th>
+                  <th className="py-2.5 px-4 font-medium">Event Type</th>
                   <th className="py-2.5 px-4 font-medium">Status</th>
-                  <th className="py-2.5 px-4 font-medium">Retries</th>
-                  <th className="py-2.5 px-4 font-medium">Signature</th>
-                  <th className="py-2.5 px-4 font-medium text-right">Received</th>
+                  <th className="py-2.5 px-4 font-medium">Attempts</th>
+                  <th className="py-2.5 px-4 font-medium">HMAC</th>
+                  <th className="py-2.5 px-4 font-medium text-right">Ingested</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border-hairline)] text-xs font-mono">
                 {events.length === 0 ? (
                   <tr>
                     <td colSpan="6" className="py-12 text-center text-muted-ink font-sans">
-                      No webhooks ingested yet. Trigger the Checkout Simulator to dispatch signed events.
+                      No callbacks logged yet. Run a checkout simulation to inspect signed webhooks.
                     </td>
                   </tr>
                 ) : (
@@ -258,7 +266,7 @@ export default function WebhookChaosView({ webhookData, chaosStatus, onRefresh }
                       onClick={() => setInspectedEvent(ev)}
                       className={`cursor-pointer transition-colors ${
                         inspectedEvent?.id === ev.id
-                          ? 'bg-[#5E6AD2]/10'
+                          ? 'bg-teal-400/10'
                           : 'hover:bg-black/[0.02] dark:hover:bg-white/[0.02]'
                       }`}
                     >
@@ -272,8 +280,8 @@ export default function WebhookChaosView({ webhookData, chaosStatus, onRefresh }
                       </td>
                       <td className="py-3 px-4 text-secondary-ink tabular-nums">{ev.retry_count} / 3</td>
                       <td className="py-3 px-4 font-sans">
-                        <span className="inline-flex items-center gap-1 text-[11px] text-emerald-500">
-                          <CheckCircle2 className="w-3.5 h-3.5" /> Verified
+                        <span className="inline-flex items-center gap-1 text-[11px] text-emerald-400">
+                          <CheckCircle2 className="w-3.5 h-3.5" /> Valid
                         </span>
                       </td>
                       <td className="py-3 px-4 text-right text-[11px] text-muted-ink tabular-nums">
@@ -288,35 +296,42 @@ export default function WebhookChaosView({ webhookData, chaosStatus, onRefresh }
         </div>
 
         {/* Payload Inspector */}
-        {inspectedEvent && (
-          <div className="xl:col-span-5 surface-panel rounded-xl overflow-hidden">
-            <div className="px-4 py-3 border-b border-hairline flex items-center justify-between">
-              <div className="flex items-center gap-2 min-w-0">
-                <Code2 className="w-3.5 h-3.5 text-[#5E6AD2] shrink-0" />
-                <span className="text-xs font-mono font-medium text-primary-ink truncate">
-                  {inspectedEvent.event_id}
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setInspectedEvent(null)}
-                className="p-1 rounded-md text-secondary-ink hover:text-primary-ink"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="p-4 space-y-3">
-              {inspectedEvent.error_message && (
-                <div className="p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/25 text-[11px] font-mono text-rose-400">
-                  {inspectedEvent.error_message}
+        <AnimatePresence>
+          {inspectedEvent && (
+            <motion.div
+              initial={{ opacity: 0, x: 14 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: 14 }}
+              className="xl:col-span-5 surface-panel rounded-xl overflow-hidden"
+            >
+              <div className="px-4 py-3 border-b border-hairline flex items-center justify-between">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Code2 className="w-3.5 h-3.5 text-teal-400 shrink-0" />
+                  <span className="text-xs font-mono font-medium text-primary-ink truncate">
+                    {inspectedEvent.event_id}
+                  </span>
                 </div>
-              )}
-              <pre className="p-3 rounded-lg bg-[#08090C] border border-white/10 text-[11px] font-mono text-slate-300 overflow-x-auto max-h-80">
-                {JSON.stringify(inspectedEvent.payload, null, 2)}
-              </pre>
-            </div>
-          </div>
-        )}
+                <button
+                  type="button"
+                  onClick={() => setInspectedEvent(null)}
+                  className="p-1 rounded-md text-secondary-ink hover:text-primary-ink"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="p-4 space-y-3">
+                {inspectedEvent.error_message && (
+                  <div className="p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/25 text-[11px] font-mono text-rose-400">
+                    {inspectedEvent.error_message}
+                  </div>
+                )}
+                <pre className="p-3 rounded-lg bg-[#060608] border border-white/10 text-[11px] font-mono text-zinc-300 overflow-x-auto max-h-80">
+                  {JSON.stringify(inspectedEvent.payload, null, 2)}
+                </pre>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
     </div>
   );

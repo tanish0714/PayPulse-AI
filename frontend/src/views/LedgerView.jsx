@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { motion } from 'framer-motion';
 import {
   Scale,
   Search,
@@ -53,47 +54,50 @@ export default function LedgerView({ ledgerData }) {
   const accounts = [
     {
       name: 'CUSTOMER_ESCROW',
-      desc: 'Buyer funds held prior to clearing',
+      desc: 'Buyer funds held prior to gateway clearing',
       data: summary.accountBalances?.CUSTOMER_ESCROW || { debit: 0, credit: 0, net: 0 }
     },
     {
       name: 'MERCHANT_BALANCE',
-      desc: 'Net settled revenue owed to merchant',
+      desc: 'Net settled revenue allocated to merchant payable',
       data: summary.accountBalances?.MERCHANT_BALANCE || { debit: 0, credit: 0, net: 0 }
     },
     {
       name: 'GATEWAY_FEE',
-      desc: 'MDR & GST processing fee accrual',
+      desc: 'Processor MDR and GST accrual',
       data: summary.accountBalances?.GATEWAY_FEE || { debit: 0, credit: 0, net: 0 }
     }
   ];
 
   return (
     <div className="space-y-5">
-      {/* Parity Invariant Strip */}
-      <div
+      {/* Parity Strip */}
+      <motion.div
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.25 }}
         className={`surface-panel rounded-xl p-4 sm:p-5 ${
           !isBalanced ? 'border-rose-500/40 ring-1 ring-rose-500/20' : ''
         }`}
       >
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-start sm:items-center gap-3">
-            <div className="p-2.5 rounded-lg surface-elevated text-[#5E6AD2] shrink-0">
+            <div className="p-2.5 rounded-lg surface-elevated text-teal-400 shrink-0">
               <Scale className="w-4 h-4" />
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-sm font-semibold text-primary-ink">
-                  Double-Entry Accounting Parity
+                <h2 className="font-display text-sm font-semibold text-primary-ink tracking-tight">
+                  Double-Entry General Ledger
                 </h2>
                 <StatusBadge
-                  label={isBalanced ? 'PARITY VERIFIED' : 'INTEGRITY BREACH'}
+                  label={isBalanced ? 'BOOKS BALANCED' : 'LEDGER DRIFT'}
                   tone={isBalanced ? 'settled' : 'critical'}
                   pulse={!isBalanced}
                 />
               </div>
               <p className="text-[11px] font-mono text-secondary-ink mt-1">
-                Invariant: SUM(DEBIT) == SUM(CREDIT) across {entries.length} immutable postings
+                SUM(DEBIT) == SUM(CREDIT) across {entries.length} immutable postings
               </p>
             </div>
           </div>
@@ -101,7 +105,7 @@ export default function LedgerView({ ledgerData }) {
           <div className="grid grid-cols-3 gap-2 sm:gap-4 p-3 rounded-lg surface-elevated">
             <div>
               <span className="block text-[10px] font-mono uppercase text-muted-ink">Debits</span>
-              <span className="font-mono font-semibold text-xs sm:text-sm text-emerald-500 tabular-nums">
+              <span className="font-mono font-semibold text-xs sm:text-sm text-emerald-400 tabular-nums">
                 ₹{totalDebitRupees}
               </span>
             </div>
@@ -119,15 +123,21 @@ export default function LedgerView({ ledgerData }) {
             </div>
           </div>
         </div>
-      </div>
+      </motion.div>
 
       {/* Account Balances */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-        {accounts.map((acc) => (
-          <div key={acc.name} className="surface-panel rounded-xl p-4 space-y-3">
+        {accounts.map((acc, idx) => (
+          <motion.div
+            key={acc.name}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.25, delay: idx * 0.05 }}
+            className="surface-panel rounded-xl p-4 space-y-3 hover:border-hairline-strong transition-colors"
+          >
             <div className="flex items-center justify-between gap-2">
               <span className="font-mono text-xs font-semibold text-primary-ink">{acc.name}</span>
-              <StatusBadge label="ACTIVE" tone="normal" dot={false} />
+              <StatusBadge label="OPEN" tone="normal" dot={false} />
             </div>
             <p className="text-[11px] text-secondary-ink">{acc.desc}</p>
             <div className="pt-2.5 border-t border-hairline grid grid-cols-2 gap-2 font-mono text-[11px] tabular-nums">
@@ -144,7 +154,7 @@ export default function LedgerView({ ledgerData }) {
                 </span>
               </div>
             </div>
-          </div>
+          </motion.div>
         ))}
       </div>
 
@@ -152,9 +162,11 @@ export default function LedgerView({ ledgerData }) {
       <div className="surface-panel rounded-xl overflow-hidden">
         <div className="p-4 border-b border-hairline flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h3 className="text-sm font-semibold text-primary-ink">Journal Postings by Transaction Group</h3>
-            <p className="text-[11px] text-secondary-ink">
-              Append-only ledger legs created atomically inside BEGIN/COMMIT transactions
+            <h3 className="font-display text-sm font-semibold text-primary-ink tracking-tight">
+              Journal Entries by Transaction Group
+            </h3>
+            <p className="text-[11px] text-secondary-ink mt-0.5">
+              Append-only ledger legs committed atomically per settlement event
             </p>
           </div>
 
@@ -163,17 +175,17 @@ export default function LedgerView({ ledgerData }) {
               <Search className="w-3.5 h-3.5 text-muted-ink absolute left-3 top-2.5" />
               <input
                 type="text"
-                placeholder="Search txgrp, ref, memo..."
+                placeholder="Filter group, ref, memo..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full sm:w-56 pl-8 pr-3 py-1.5 text-xs rounded-lg surface-elevated text-primary-ink placeholder:text-muted-ink focus:outline-none focus:ring-1 focus:ring-[#5E6AD2]"
+                className="w-full sm:w-56 pl-8 pr-3 py-1.5 text-xs rounded-lg surface-elevated text-primary-ink placeholder:text-muted-ink focus:outline-none focus:ring-1 focus:ring-teal-400/60"
               />
             </div>
 
             <select
               value={accountFilter}
               onChange={(e) => setAccountFilter(e.target.value)}
-              className="px-3 py-1.5 text-xs font-mono rounded-lg surface-elevated text-primary-ink focus:outline-none focus:ring-1 focus:ring-[#5E6AD2]"
+              className="px-3 py-1.5 text-xs font-mono rounded-lg surface-elevated text-primary-ink focus:outline-none focus:ring-1 focus:ring-teal-400/60"
             >
               <option value="ALL">ALL ACCOUNTS</option>
               <option value="CUSTOMER_ESCROW">CUSTOMER_ESCROW</option>
@@ -186,10 +198,10 @@ export default function LedgerView({ ledgerData }) {
         <div className="divide-y divide-[var(--border-hairline)]">
           {Object.keys(groupedEntries).length === 0 ? (
             <div className="py-12 text-center text-xs text-muted-ink">
-              No ledger postings match your criteria.
+              No ledger entries match your filter.
             </div>
           ) : (
-            Object.entries(groupedEntries).map(([groupId, items]) => {
+            Object.entries(groupedEntries).map(([groupId, items], idx) => {
               const groupDebits = items
                 .filter((i) => i.entry_type === 'DEBIT')
                 .reduce((s, i) => s + i.amount, 0);
@@ -199,10 +211,16 @@ export default function LedgerView({ ledgerData }) {
               const groupBalanced = groupDebits === groupCredits;
 
               return (
-                <div key={groupId} className="p-4 space-y-3 hover:bg-black/[0.015] dark:hover:bg-white/[0.015]">
+                <motion.div
+                  key={groupId}
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.2, delay: Math.min(idx * 0.04, 0.25) }}
+                  className="p-4 space-y-3 hover:bg-black/[0.015] dark:hover:bg-white/[0.015]"
+                >
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-hairline">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <Layers className="w-3.5 h-3.5 text-[#5E6AD2]" />
+                      <Layers className="w-3.5 h-3.5 text-teal-400" />
                       <span className="font-mono text-xs font-medium text-primary-ink break-all">
                         {groupId}
                       </span>
@@ -229,7 +247,7 @@ export default function LedgerView({ ledgerData }) {
                               className={`inline-flex items-center gap-1 font-mono text-[10px] font-semibold px-1.5 py-0.5 rounded border ${
                                 isDebit
                                   ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-300 border-emerald-500/25'
-                                  : 'bg-[#5E6AD2]/10 text-[#4F5BC4] dark:text-[#9AA3F2] border-[#5E6AD2]/30'
+                                  : 'bg-teal-500/10 text-teal-700 dark:text-teal-300 border-teal-500/25'
                               }`}
                             >
                               {isDebit ? <ArrowDownLeft className="w-3 h-3" /> : <ArrowUpRight className="w-3 h-3" />}
@@ -252,7 +270,7 @@ export default function LedgerView({ ledgerData }) {
                       );
                     })}
                   </div>
-                </div>
+                </motion.div>
               );
             })
           )}

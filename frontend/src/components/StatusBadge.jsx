@@ -4,7 +4,7 @@ const TONE_STYLES = {
   settled:
     'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25',
   pending:
-    'bg-slate-500/10 text-slate-700 dark:text-slate-300 border-slate-500/25',
+    'bg-zinc-500/10 text-zinc-700 dark:text-zinc-300 border-zinc-500/25',
   failed:
     'bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/25',
   retrying:
@@ -16,21 +16,21 @@ const TONE_STYLES = {
   warning:
     'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/25',
   normal:
-    'bg-slate-500/10 text-slate-700 dark:text-slate-300 border-slate-500/20',
+    'bg-zinc-500/10 text-zinc-700 dark:text-zinc-300 border-zinc-500/20',
   accent:
-    'bg-[#5E6AD2]/10 text-[#4F5BC4] dark:text-[#9AA3F2] border-[#5E6AD2]/30',
+    'bg-teal-500/10 text-teal-700 dark:text-teal-300 border-teal-500/25',
 };
 
 const DOT_COLORS = {
-  settled: 'bg-emerald-500',
-  pending: 'bg-slate-400',
-  failed: 'bg-rose-500',
-  retrying: 'bg-amber-500',
-  dlq: 'bg-orange-500',
+  settled: 'bg-emerald-400',
+  pending: 'bg-zinc-400',
+  failed: 'bg-rose-400',
+  retrying: 'bg-amber-400',
+  dlq: 'bg-orange-400',
   critical: 'bg-rose-500',
-  warning: 'bg-amber-500',
-  normal: 'bg-slate-400',
-  accent: 'bg-[#5E6AD2]',
+  warning: 'bg-amber-400',
+  normal: 'bg-zinc-400',
+  accent: 'bg-teal-400',
 };
 
 export function mapStatusTone(status) {
